@@ -1,0 +1,13 @@
+# =============================================================================
+# Trivy Ignore File — Known False Positives
+# =============================================================================
+# Add CVE IDs here to suppress known false positives or accepted risks.
+# Each entry should include a comment explaining why it's ignored.
+# Docs: https://aquasecurity.github.io/trivy/latest/docs/configuration/filtering/
+# =============================================================================
+
+# Example: CVE in a test-only dependency not shipped to production
+# CVE-2023-XXXXX
+
+# Example: Disputed CVE with no known exploit path in our usage
+# CVE-2024-YYYYY

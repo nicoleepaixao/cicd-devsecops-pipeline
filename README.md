@@ -54,7 +54,7 @@ Before this version was published, every gate was run locally with the script ab
 
 That test found that the two original local Semgrep rules never matched anything (`"...password..."` is not a substring match in Semgrep). They were rewritten, and the fixture file now keeps them honest.
 
-Gates 10 and 11 only run on `main`, after a push.
+Gates 10 and 11 run only on `main`. On the first run (November 2026), all 11 jobs passed: the image was pushed to GHCR, signed, its SBOM attested, and both were verified against this workflow's identity.
 
 ## Repository layout
 

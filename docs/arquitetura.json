@@ -1,0 +1,162 @@
+{
+ "largura": 1440,
+ "altura": 400,
+ "assinatura": true,
+ "assinatura_texto": "nicloud.me",
+ "zonas": [
+  {
+   "tipo": "internet",
+   "rotulo": "Desenvolvedor",
+   "x": 16,
+   "y": 16,
+   "w": 290,
+   "h": 360
+  },
+  {
+   "tipo": "aws",
+   "rotulo": "GitHub Actions · devsecops.yml",
+   "x": 336,
+   "y": 16,
+   "w": 1088,
+   "h": 360
+  }
+ ],
+ "caixas": [
+  {
+   "id": "dev",
+   "estilo": "neutra",
+   "titulo": "git push / pull request",
+   "linhas": [
+    "app, Dockerfile, k8s/"
+   ],
+   "x": 36,
+   "y": 108,
+   "w": 250,
+   "h": 84
+  },
+  {
+   "id": "local",
+   "estilo": "neutra",
+   "titulo": "scan-local.sh",
+   "linhas": [
+    "os mesmos passos",
+    "só com Docker"
+   ],
+   "x": 36,
+   "y": 250,
+   "w": 250,
+   "h": 84
+  },
+  {
+   "id": "gates",
+   "estilo": "destaque",
+   "titulo": "1–5 · Portões em paralelo",
+   "linhas": [
+    "trufflehog · semgrep · pytest",
+    "conftest (OPA) · trivy fs",
+    "qualquer falha para aqui"
+   ],
+   "x": 430,
+   "y": 90,
+   "w": 270,
+   "h": 120
+  },
+  {
+   "id": "build",
+   "estilo": "neutra",
+   "titulo": "6 · Build",
+   "linhas": [
+    "imagem vira artefato",
+    "sem push ainda"
+   ],
+   "x": 800,
+   "y": 108,
+   "w": 250,
+   "h": 84
+  },
+  {
+   "id": "scan",
+   "estilo": "destaque",
+   "titulo": "7–9 · Imagem",
+   "linhas": [
+    "trivy image · OWASP ZAP",
+    "syft (SBOM CycloneDX)"
+   ],
+   "x": 800,
+   "y": 250,
+   "w": 250,
+   "h": 84
+  },
+  {
+   "id": "pub",
+   "estilo": "destaque",
+   "titulo": "10 · Publicar (main)",
+   "linhas": [
+    "push no GHCR",
+    "cosign assina o digest"
+   ],
+   "x": 1150,
+   "y": 108,
+   "w": 250,
+   "h": 84
+  },
+  {
+   "id": "ver",
+   "estilo": "neutra",
+   "titulo": "11 · Verificar",
+   "linhas": [
+    "assinatura deste workflow",
+    "+ atestado do SBOM"
+   ],
+   "x": 1150,
+   "y": 250,
+   "w": 250,
+   "h": 84
+  }
+ ],
+ "setas": [
+  {
+   "de": "dev",
+   "para": "gates",
+   "rotulo": "push · PR"
+  },
+  {
+   "de": "gates",
+   "para": "build",
+   "rotulo": "needs"
+  },
+  {
+   "de": "build",
+   "para": "scan"
+  },
+  {
+   "de": "scan",
+   "para": "pub",
+   "rotulo": "só main"
+  },
+  {
+   "de": "pub",
+   "para": "ver"
+  }
+ ],
+ "textos": [
+  {
+   "x": 430,
+   "y": 360,
+   "texto": "Antes de construir",
+   "mono": true
+  },
+  {
+   "x": 800,
+   "y": 360,
+   "texto": "A imagem que roda",
+   "mono": true
+  },
+  {
+   "x": 1150,
+   "y": 360,
+   "texto": "Cadeia de suprimentos",
+   "mono": true
+  }
+ ]
+}

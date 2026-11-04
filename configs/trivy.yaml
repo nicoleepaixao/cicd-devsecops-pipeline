@@ -1,28 +1,11 @@
-# =============================================================================
-# Trivy Configuration
-# =============================================================================
-# Docs: https://aquasecurity.github.io/trivy/latest/docs/references/configuration/config-file/
-# =============================================================================
-
-# Only report HIGH and CRITICAL vulnerabilities
+# Trivy settings shared by the filesystem and the image scans.
+# The pipeline fails on HIGH or CRITICAL findings that already have a fix.
 severity:
   - HIGH
   - CRITICAL
-
-# Skip vulnerabilities without a fix available
-ignore-unfixed: true
-
-# Exit code 1 when vulnerabilities are found (fails CI)
 exit-code: 1
-
-# Scan targets
-vulnerability:
-  type:
-    - os
-    - library
-
-# Use the .trivyignore file for known false positives
 ignorefile: configs/.trivyignore
-
-# Timeout for scanning (useful for large images)
 timeout: 10m
+
+vulnerability:
+  ignore-unfixed: true # nothing to upgrade to yet; still listed in the full report

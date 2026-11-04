@@ -9,25 +9,26 @@
 
 rules:
   # Use Semgrep's curated rule packs
-  - p/security-audit
-  - p/owasp-top-ten
 
   # Custom rule: detect hardcoded credentials in source code
   - id: hardcoded-credentials
+    # A string literal assigned to a name that looks like a credential.
+    # (A pattern like "...password..." does NOT match substrings in Semgrep.)
     patterns:
-      - pattern-either:
-          - pattern: $VAR = "...password..."
-          - pattern: $VAR = "...secret..."
-          - pattern: $VAR = "...api_key..."
-    message: "Potential hardcoded credential detected. Use environment variables or a secrets manager."
+      - pattern: $VAR = "$VALUE" # also matches config["token"] = "..."
+      - metavariable-regex:
+          metavariable: $VAR
+          regex: (?i).*(password|passwd|secret|api_?key|token|credential).*
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: .{6,}
+    message: "Hardcoded credential in '$VAR'. Read it from an environment variable or a secrets manager."
     severity: ERROR
-    languages: [python, javascript, typescript, java, go]
+    languages: [python]
 
   # Custom rule: detect use of eval() which can lead to code injection
   - id: no-eval
-    patterns:
-      - pattern-either:
-          - pattern: eval(...)
-    message: "Avoid eval() — it enables code injection attacks."
-    severity: WARNING
-    languages: [python, javascript, typescript]
+    pattern: eval(...)
+    message: "Avoid eval(): it runs any code it receives, which enables code injection."
+    severity: ERROR
+    languages: [python]

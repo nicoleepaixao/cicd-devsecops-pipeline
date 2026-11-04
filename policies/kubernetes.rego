@@ -5,10 +5,10 @@
 #   1. Resource limits (CPU and memory) are required
 #   2. No privileged containers
 #   3. Readiness probe is required
-# Usage: conftest test k8s-manifests/ --policy policies/
+# Usage: conftest test k8s/ --policy policies --namespace kubernetes
 # =============================================================================
 
-package main
+package kubernetes
 
 import rego.v1
 
@@ -62,3 +62,32 @@ input_containers contains container if {
 input_containers contains container if {
 	container := input.spec.containers[_]
 }
+
+deny contains msg if {
+	container := input_containers[_]
+	not container.securityContext.runAsNonRoot == true
+	not pod_run_as_non_root
+	msg := sprintf("Container '%s': set securityContext.runAsNonRoot: true", [container.name])
+}
+
+deny contains msg if {
+	container := input_containers[_]
+	not container.securityContext.allowPrivilegeEscalation == false
+	msg := sprintf("Container '%s': set securityContext.allowPrivilegeEscalation: false", [container.name])
+}
+
+deny contains msg if {
+	container := input_containers[_]
+	not container.securityContext.readOnlyRootFilesystem == true
+	msg := sprintf("Container '%s': set securityContext.readOnlyRootFilesystem: true", [container.name])
+}
+
+deny contains msg if {
+	container := input_containers[_]
+	endswith(container.image, ":latest")
+	msg := sprintf("Container '%s': do not use the 'latest' tag", [container.name])
+}
+
+pod_run_as_non_root if input.spec.template.spec.securityContext.runAsNonRoot == true
+
+pod_run_as_non_root if input.spec.securityContext.runAsNonRoot == true

@@ -1,0 +1,2 @@
+# Test fixtures with fake credentials on purpose (semgrep --test configs/)
+configs/semgrep.py

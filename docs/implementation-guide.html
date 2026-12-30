@@ -1,0 +1,361 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>A DevSecOps pipeline with eleven gates</title><style>
+@page { size: A4; margin: 16mm 15mm }
+@page wide { size: A4 landscape; margin: 12mm }
+body { font: 10pt/1.45 'Helvetica Neue', Arial, sans-serif; color: #1f2933 }
+h1 { font-size: 18pt; border-bottom: 3px solid #2563eb; padding-bottom: 2mm; margin-top: 8mm }
+h2 { font-size: 12.5pt; margin-top: 6mm } h3 { font-size: 10.5pt }
+table { border-collapse: collapse; width: 100%; margin: 3mm 0; font-size: 9pt }
+th, td { border: 1px solid #d1d5db; padding: 1.5mm 2.5mm; text-align: left; vertical-align: top }
+th { background: #eff6ff } tr { break-inside: avoid } h1, h2, h3 { break-after: avoid }
+code { background: #f3f4f6; padding: 0 1mm } pre { background: #f3f4f6; padding: 3mm; font-size: 7.6pt; white-space: pre-wrap; overflow-wrap: anywhere }
+.cover { height: 250mm; display: flex; flex-direction: column; justify-content: center; break-after: page }
+.cover h1 { font-size: 30pt; border: 0 }
+.wide { page: wide } img { width: 100% }
+</style></head><body><div class="cover"><h1>A DevSecOps pipeline with eleven gates</h1><p>How code goes from a commit to a signed container image, and what stops it when something is wrong.</p><p>Nicole Paixão · December 2026 · MIT License<br>github.com/nicoleepaixao/cicd-devsecops-pipeline</p></div><h1>1. Concepts from zero</h1><p>A <b>pipeline</b> is a list of steps a computer runs when code changes. <b>DevSecOps</b> puts security checks in that list, so problems are found before release. Think of an airport: the bag passes several machines, each looking for something different, and a failure at any of them stops the bag.</p><table><tr><th>Term</th><th>In plain words</th></tr><tr><td>SAST</td><td>reads the source code looking for risky patterns</td></tr><tr><td>DAST</td><td>attacks the running application from outside</td></tr><tr><td>SCA</td><td>checks third-party libraries for known problems</td></tr><tr><td>SBOM</td><td>ingredient list of the software</td></tr><tr><td>CVE</td><td>a published, numbered vulnerability</td></tr><tr><td>Digest</td><td>fingerprint of an image; it changes if a single byte changes</td></tr><tr><td>Signature</td><td>proof of who produced the image</td></tr><tr><td>OIDC</td><td>short-lived identity that the workflow receives, instead of a stored key</td></tr></table><h1>2. Architecture</h1><p>Gates 1 to 5 run in parallel. The image is built only when all pass, then scanned, attacked and inventoried. On main it is published, signed and verified.</p><div class='wide'><img src='arquitetura.en.svg' alt='Architecture'></div><h1>3. Gate by gate</h1><p>Each block shows the real steps from the workflow file.</p><h2>Gate 1: Secrets (trufflehog)</h2><p><b>Question:</b> Did a password, key or token get committed?</p><p>A secret deleted in a later commit is still in the history and still usable, so the whole history is scanned.</p><pre>    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # whole history: a secret deleted in a later commit is still leaked
+
+      - name: Scan git history
+        run: |
+          docker run --rm -v "$PWD:/repo" "$TRUFFLEHOG_IMAGE" \
+            git file:///repo --results=verified,unknown --fail --no-update</pre><p><b>When it fails:</b> Revoke the secret first, then remove it from history.</p><h2>Gate 2: SAST (semgrep)</h2><p><b>Question:</b> Does the code contain dangerous patterns?</p><p>Static analysis finds injection, weak crypto and unsafe configuration before anything runs. The local rules have their own tests.</p><pre>    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Test the local rules
+        run: docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep --test configs/
+
+      - name: Scan source code and workflows
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src "$SEMGREP_IMAGE" semgrep scan \
+            --metrics=off \
+            --config p/security-audit \
+            --config p/owasp-top-ten \
+            --config p/python \
+            --config configs/semgrep.yml \
+            --severity ERROR --error \
+            --json-output=semgrep-results.json \
+            .
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: semgrep-results
+          path: semgrep-results.json</pre><p><b>When it fails:</b> Fix the code. If it is a false positive, add a narrow exception with the reason.</p><h2>Gate 3: Unit tests (pytest)</h2><p><b>Question:</b> Does the application still behave?</p><p>Security depends on behaviour too: input validation and response headers are tested.</p><pre>    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+
+      - run: pip install -r app/requirements-dev.txt
+      - run: python -m pytest -v app</pre><p><b>When it fails:</b> Fix the code or the test that describes the expected behaviour.</p><h2>Gate 4: Policy (conftest)</h2><p><b>Question:</b> Do the Dockerfile and manifests follow the rules?</p><p>Rules that a team agreed on are enforced by code instead of review memory.</p><pre>    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Unit tests of the policies themselves
+        run: docker run --rm -v "$PWD:/project" -w /project "$CONFTEST_IMAGE" verify -p policies
+
+      - name: Dockerfile
+        run: docker run --rm -v "$PWD:/project" -w /project "$CONFTEST_IMAGE" test Dockerfile -p policies -n docker
+
+      - name: Kubernetes manifests
+        run: docker run --rm -v "$PWD:/project" -w /project "$CONFTEST_IMAGE" test k8s/ -p policies -n kubernetes</pre><p><b>When it fails:</b> Change the file to satisfy the rule listed in the error message.</p><h2>Gate 5: Dependencies and IaC (trivy fs)</h2><p><b>Question:</b> Are libraries or configuration known to be vulnerable?</p><p>Most applications are mostly third-party code.</p><pre>    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Scan repository
+        run: |
+          docker run --rm -v "$PWD:/w" -w /w "$TRIVY_IMAGE" fs \
+            --config configs/trivy.yaml \
+            --scanners vuln,misconfig,secret \
+            .</pre><p><b>When it fails:</b> Upgrade to the fixed version that Trivy reports.</p><h2>Gate 6: Build</h2><p><b>Question:</b> Can the image be produced?</p><p>It runs only after the five checks, and the result is kept as a file so later stages test the same bytes.</p><pre>    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build image
+        run: |
+          docker build \
+            --label org.opencontainers.image.source="${{ github.server_url }}/${{ github.repository }}" \
+            --label org.opencontainers.image.revision="${{ github.sha }}" \
+            -t "$LOCAL_IMAGE" .
+          docker save "$LOCAL_IMAGE" -o image.tar
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: image
+          path: image.tar
+          retention-days: 1</pre><p><b>When it fails:</b> Read the build log; nothing was published.</p><h2>Gate 7: Image scan (trivy)</h2><p><b>Question:</b> Is the final image vulnerable?</p><p>The base image brings operating system packages that the source scan does not see.</p><pre>    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+
+      - name: Scan image
+        run: |
+          docker load -i image.tar
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$PWD:/w" -w /w \
+            "$TRIVY_IMAGE" image --config configs/trivy.yaml "$LOCAL_IMAGE"</pre><p><b>When it fails:</b> Update the base image digest or the package.</p><h2>Gate 8: DAST (OWASP ZAP)</h2><p><b>Question:</b> What does an attacker see from outside?</p><p>The container is started and attacked over HTTP, which finds missing headers and exposed behaviour.</p><pre>    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+
+      - name: Start the application
+        run: |
+          docker load -i image.tar
+          docker network create dast
+          docker run -d --name app --network dast "$LOCAL_IMAGE"
+          for _ in $(seq 1 30); do
+            docker exec app python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health')" &amp;&amp; exit 0
+            sleep 2
+          done
+          docker logs app
+          exit 1
+
+      - name: ZAP baseline scan
+        run: |
+          mkdir -p zap &amp;&amp; cp configs/zap-baseline.conf zap/ &amp;&amp; chmod -R 777 zap
+          # -I: warnings are reported but only rules marked FAIL in the config block the pipeline
+          docker run --rm --network dast -v "$PWD/zap:/zap/wrk" "$ZAP_IMAGE" \
+            zap-baseline.py -t http://app:8080 -c zap-baseline.conf -I -r zap-report.html -J zap-report.json
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: zap-report
+          path: zap/zap-report.*</pre><p><b>When it fails:</b> Read the ZAP report artifact and fix the application.</p><h2>Gate 9: SBOM (syft)</h2><p><b>Question:</b> What is inside the image?</p><p>When a new vulnerability is announced, the inventory answers whether you have the component.</p><pre>    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: image
+
+      - run: docker load -i image.tar
+
+      - uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c # v0.24.3
+        with:
+          image: ${{ env.LOCAL_IMAGE }}
+          format: cyclonedx-json
+          output-file: sbom.cyclonedx.json
+          upload-artifact: false
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom
+          path: sbom.cyclonedx.json</pre><p><b>When it fails:</b> This stage records information and does not block.</p><h2>Gate 10: Publish and sign (cosign)</h2><p><b>Question:</b> Is this the image we built and checked?</p><p>The digest is signed with the identity of the workflow, so no long-lived key exists.</p><pre>    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{image,sbom}"
+          merge-multiple: true
+
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push the exact image that was scanned
+        id: push
+        run: |
+          IMAGE_LC=$(echo "$IMAGE" | tr '[:upper:]' '[:lower:]')
+          docker load -i image.tar
+          docker tag "$LOCAL_IMAGE" "$IMAGE_LC:${{ github.sha }}"
+          docker tag "$LOCAL_IMAGE" "$IMAGE_LC:main"
+          docker push -q "$IMAGE_LC:${{ github.sha }}"
+          docker push -q "$IMAGE_LC:main"
+          # RepoDigests also lists the local name; keep only the GHCR one
+          DIGEST=$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE_LC:${{ github.sha }}" | grep "^$IMAGE_LC@sha256:")
+          test -n "$DIGEST"
+          echo "digest=$DIGEST" &gt;&gt; "$GITHUB_OUTPUT"
+
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      # Sign the digest, never a tag: a tag can later point to other bytes
+      - name: Sign and attest the SBOM
+        run: |
+          cosign sign --yes "${{ steps.push.outputs.digest }}"
+          cosign attest --yes --type cyclonedx --predicate sbom.cyclonedx.json "${{ steps.push.outputs.digest }}"</pre><p><b>When it fails:</b> Check the job permissions and the registry login.</p><h2>Gate 11: Verify signature</h2><p><b>Question:</b> Can a consumer prove it?</p><p>A signature only helps when someone verifies it and pins the accepted identity.</p><pre>    steps:
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Only a signature made by this workflow, on main, of this repository is accepted
+      - name: Verify signature and SBOM attestation
+        run: |
+          ID="${{ github.server_url }}/${{ github.repository }}/.github/workflows/devsecops.yml@refs/heads/main"
+          ISSUER="https://token.actions.githubusercontent.com"
+          cosign verify --certificate-identity "$ID" --certificate-oidc-issuer "$ISSUER" \
+            "${{ needs.publish.outputs.digest }}" &gt; /dev/null
+          cosign verify-attestation --type cyclonedx --certificate-identity "$ID" --certificate-oidc-issuer "$ISSUER" \
+            "${{ needs.publish.outputs.digest }}" &gt; /dev/null
+          {
+            echo "### Signed image"
+            echo
+            echo '```'
+            echo "${{ needs.publish.outputs.digest }}"
+            echo '```'
+            echo "Signature and SBOM attestation verified against \`$ID\`."
+          } &gt;&gt; "$GITHUB_STEP_SUMMARY"</pre><p><b>When it fails:</b> Do not deploy an image that fails this check.</p><h1>4. Policies</h1><p>The rules are code, and each has unit tests run by <code>conftest verify</code>.</p><h2>Dockerfile rules</h2><ul><li>Avoid 'latest' tag in FROM — pin a specific version for reproducibility</li><li>FROM has no tag — pin a specific version (e.g., :3.12-slim)</li><li>No USER instruction found — containers should not run as root</li><li>No HEALTHCHECK instruction found — add one for container orchestration</li><li>pin the base image by digest (image:tag@sha256:...)</li><li>The last USER instruction is root — switch to an unprivileged user</li></ul><h3>Source</h3><pre># =============================================================================
+# OPA/Conftest Policy: Dockerfile Best Practices
+# =============================================================================
+# Enforces:
+#   1. No "latest" tag in FROM instructions
+#   2. No running as root (USER instruction required)
+#   3. HEALTHCHECK instruction required
+# Usage: conftest test Dockerfile --policy policies --namespace docker
+# =============================================================================
+
+package docker
+
+import rego.v1
+
+# Deny images using the "latest" tag — unpinned tags break reproducibility
+deny contains msg if {
+	input[i].Cmd == "from"
+	val := input[i].Value[0]
+	endswith(val, ":latest")
+	msg := sprintf("Line %d: Avoid 'latest' tag in FROM — pin a specific version for reproducibility", [i])
+}
+
+# Deny images with no tag at all (implicitly latest)
+deny contains msg if {
+	input[i].Cmd == "from"
+	val := input[i].Value[0]
+	not contains(val, ":")
+	not contains(val, "$") # Allow build args like FROM ${BASE_IMAGE}
+	msg := sprintf("Line %d: FROM has no tag — pin a specific version (e.g., :3.12-slim)", [i])
+}
+
+# Require a non-root USER instruction
+deny contains msg if {
+	not has_user_instruction
+	msg := "No USER instruction found — containers should not run as root"
+}
+
+has_user_instruction if {
+	input[i].Cmd == "user"
+}
+
+# Require a HEALTHCHECK instruction
+deny contains msg if {
+	not has_healthcheck
+	msg := "No HEALTHCHECK instruction found — add one for container orchestration"
+}
+
+has_healthcheck if {
+	input[i].Cmd == "healthcheck"
+}
+
+# Base images should be pinned by digest: a tag can be moved to different bytes
+warn contains msg if {
+	input[i].Cmd == "from"
+	val := input[i].Value[0]
+	not contains(val, "@sha256:")
+	not contains(val, "$")
+	msg := sprintf("Line %d: pin the base image by digest (image:tag@sha256:...)", [i])
+}
+
+# USER root (or 0) as the last USER is the same as no USER at all
+deny contains msg if {
+	users := [u | input[i].Cmd == "user"; u := input[i].Value[0]]
+	count(users) &gt; 0
+	users[count(users) - 1] in {"root", "0"}
+	msg := "The last USER instruction is root — switch to an unprivileged user"
+}
+</pre><h2>Kubernetes manifest rules</h2><ul><li>resource limits (cpu, memory) are required</li><li>memory limit is required</li><li>CPU limit is required</li><li>privileged mode is not allowed</li><li>running as root (UID 0) is not allowed</li><li>readinessProbe is required</li><li>set securityContext.runAsNonRoot: true</li><li>set securityContext.allowPrivilegeEscalation: false</li><li>set securityContext.readOnlyRootFilesystem: true</li><li>do not use the 'latest' tag</li></ul><h3>Source</h3><pre># =============================================================================
+# OPA/Conftest Policy: Kubernetes Manifest Best Practices
+# =============================================================================
+# Enforces:
+#   1. Resource limits (CPU and memory) are required
+#   2. No privileged containers
+#   3. Readiness probe is required
+# Usage: conftest test k8s/ --policy policies --namespace kubernetes
+# =============================================================================
+
+package kubernetes
+
+import rego.v1
+
+# Deny containers without resource limits — prevents noisy neighbor issues
+deny contains msg if {
+	container := input_containers[_]
+	not container.resources.limits
+	msg := sprintf("Container '%s': resource limits (cpu, memory) are required", [container.name])
+}
+
+deny contains msg if {
+	container := input_containers[_]
+	container.resources.limits
+	not container.resources.limits.memory
+	msg := sprintf("Container '%s': memory limit is required", [container.name])
+}
+
+deny contains msg if {
+	container := input_containers[_]
+	container.resources.limits
+	not container.resources.limits.cpu
+	msg := sprintf("Container '%s': CPU limit is required", [container.name])
+}
+
+# Deny privileged containers — breaks container isolation
+deny contains msg if {
+	container := input_containers[_]
+	container.securityContext.privileged == true
+	msg := sprintf("Container '%s': privileged mode is not allowed", [container.name])
+}
+
+# Deny containers running as root
+deny contains msg if {
+	container := input_containers[_]
+	container.securityContext.runAsUser == 0
+	msg := sprintf("Container '%s': running as root (UID 0) is not allowed", [container.name])
+}
+
+# Require readiness probe — ensures traffic only goes to healthy pods
+deny contains msg if {
+	container := input_containers[_]
+	not container.readinessProbe
+	msg := sprintf("Container '%s': readinessProbe is required", [container.name])
+}
+
+# Helper: extract containers from Deployment, StatefulSet, DaemonSet, Pod
+input_containers contains container if {
+	container := input.spec.template.spec.containers[_]
+}
+
+input_containers contains container if {
+	container := input.spec.containers[_]
+}
+
+deny contains msg if {
+	container := input_containers[_]
+	not container.securityContext.runAsNonRoot == true
+	not pod_run_as_non_root
+	msg := sprintf("Container '%s': set securityContext.runAsNonRoot: true", [container.name])
+}
+
+deny contains msg if {
+	container := input_containers[_]
+	not container.securityContext.allowPrivilegeEscalation == false
+	msg := sprintf("Container '%s': set securityContext.allowPrivilegeEscalation: false", [container.name])
+}
+
+deny contains msg if {
+	container := input_containers[_]
+	not container.securityContext.readOnlyRootFilesystem == true
+	msg := sprintf("Container '%s': set securityContext.readOnlyRootFilesystem: true", [container.name])
+}
+
+deny contains msg if {
+	container := input_containers[_]
+	endswith(container.image, ":latest")
+	msg := sprintf("Container '%s': do not use the 'latest' tag", [container.name])
+}
+
+pod_run_as_non_root if input.spec.template.spec.securityContext.runAsNonRoot == true
+
+pod_run_as_non_root if input.spec.securityContext.runAsNonRoot == true
+</pre><h1>5. Supply chain decisions</h1><table><tr><th>Decision</th><th>Why</th></tr><tr><td>Actions pinned by commit SHA</td><td>a moved tag cannot change what runs</td></tr><tr><td>Tools and base image pinned by version or digest</td><td>results are repeatable</td></tr><tr><td>Image built once and passed between jobs</td><td>what is scanned is what is published</td></tr><tr><td>Sign the digest, not the tag</td><td>a tag can later point to other bytes</td></tr><tr><td>Verify the workflow identity</td><td>any other signer is rejected</td></tr><tr><td>Read-only permissions by default</td><td>only the publish job can write</td></tr><tr><td>pip and setuptools removed from the image</td><td>their vendored libraries carried the only high findings</td></tr></table><h1>6. Running it yourself</h1><p>Only Docker is needed.</p><pre>./scripts/scan-local.sh --fast   # gates 1 to 5
+./scripts/scan-local.sh          # plus build, image scan and dynamic scan</pre><p>To use it in another project, copy the workflow, the <code>policies</code> and <code>configs</code> folders and the script, then adjust the image name and the application start command of the dynamic scan.</p><h1>7. What was verified</h1><table><tr><th>Check</th><th>Result</th></tr><tr><td>Full pipeline on GitHub, 11 jobs</td><td>passed</td></tr><tr><td>Application tests</td><td>6 passed</td></tr><tr><td>Planted root user</td><td>blocked by Conftest and Semgrep</td></tr><tr><td>Planted vulnerable Flask version</td><td>blocked by Trivy</td></tr><tr><td>Planted password in code</td><td>blocked by the local Semgrep rule</td></tr></table><p>The planted problems were tried in a throwaway copy in November 2026.</p><h1>8. Limitations</h1><ul><li>A passing pipeline reduces risk; it does not prove the software is secure.</li><li>Scanners only know published vulnerabilities and known patterns.</li><li>The dynamic scan is a baseline scan without authentication.</li><li>The pipeline does not deploy: the manifest is checked, not applied to a cluster.</li></ul></body></html>

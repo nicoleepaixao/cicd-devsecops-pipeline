@@ -1,81 +1,125 @@
+<div align="center">
+
 # DevSecOps Pipeline
 
-[![DevSecOps Pipeline](https://github.com/nicoleepaixao/cicd-devsecops-pipeline/actions/workflows/devsecops.yml/badge.svg)](https://github.com/nicoleepaixao/cicd-devsecops-pipeline/actions/workflows/devsecops.yml)
+**A security gate in front of every step of a container's life, from the code to the signed image.**
 
-A GitHub Actions pipeline that puts a security gate in front of every step of a container's life: the code, its dependencies, the Dockerfile, the Kubernetes manifest, the built image, the running application and the published artifact. It runs against a small Python API in [`app/`](app/), so every gate is exercised for real on every push.
+[![DevSecOps Pipeline](https://github.com/nicoleepaixao/cicd-devsecops-pipeline/actions/workflows/devsecops.yml/badge.svg)](https://github.com/nicoleepaixao/cicd-devsecops-pipeline/actions/workflows/devsecops.yml) ![License](https://img.shields.io/badge/license-MIT-green)
 
-![Architecture](docs/arquitetura.en.png)
+**[Implementation guide (PDF)](docs/implementation-guide.pdf)**
 
-## What runs, and what blocks
+</div>
+
+---
+
+## Overview
+
+A GitHub Actions pipeline that checks the code, its dependencies, the Dockerfile, the Kubernetes manifest, the built image, the running application and the published artifact. It runs against a small Python API in [`app/`](app/), so every gate is exercised for real.
+
+---
+
+## Architecture
+
+![Architecture](docs/arquitetura.en.svg)
+
+Gates 1 to 5 run in parallel. Pull requests run gates 1 to 9; only `main` publishes and verifies.
+
+---
+
+## Key Information
 
 | # | Gate | Tool | Blocks the pipeline when |
 |---|---|---|---|
-| 1 | Secrets | [TruffleHog](https://github.com/trufflesecurity/trufflehog) | A verified or unverifiable secret is found anywhere in the **git history** |
-| 2 | SAST | [Semgrep](https://semgrep.dev/) | An ERROR finding from the OWASP Top 10, security-audit or Python rulesets, or the [local rules](configs/semgrep.yml) |
-| 3 | Unit tests | pytest | A test fails, including input validation and security header tests |
-| 4 | Policy as code | [Conftest](https://www.conftest.dev/) (OPA) | The [Dockerfile](policies/dockerfile.rego) runs as root, uses `latest` or has no healthcheck; a [Kubernetes manifest](policies/kubernetes.rego) has no limits, no probe, can escalate privileges or writes to its root filesystem |
-| 5 | Dependencies and IaC | [Trivy](https://trivy.dev/) fs | A HIGH or CRITICAL vulnerability with a fix, a misconfiguration or a secret in the repository |
-| 6 | Build | docker | Only runs when gates 1 to 5 passed. The image is saved as an artifact, not pushed |
-| 7 | Image scan | Trivy image | A HIGH or CRITICAL vulnerability with a fix in the OS or library packages of the image |
-| 8 | DAST | [OWASP ZAP](https://www.zaproxy.org/) baseline | A rule marked FAIL in [`zap-baseline.conf`](configs/zap-baseline.conf) (XSS, SQL injection, missing CSP or anti-clickjacking header…) |
-| 9 | SBOM | [Syft](https://github.com/anchore/syft) | (inventory, does not block) CycloneDX list of everything inside the image |
-| 10 | Publish and sign | GHCR + [cosign](https://docs.sigstore.dev/) | `main` only. Pushes the exact image that was scanned, signs its **digest** keyless with the workflow's OIDC identity and attaches the SBOM as a signed attestation |
-| 11 | Verify | cosign | The signature or the attestation was not made by **this workflow on `main`** of this repository |
+| 1 | Secrets | TruffleHog | a verified or unverifiable secret is found anywhere in the git history |
+| 2 | SAST | Semgrep | an ERROR finding from the OWASP Top 10, security-audit, Python or [local rules](configs/semgrep.yml) |
+| 3 | Unit tests | pytest | a test fails, including input validation and security headers |
+| 4 | Policy as code | Conftest (OPA) | the [Dockerfile](policies/dockerfile.rego) or a [manifest](policies/kubernetes.rego) breaks a rule |
+| 5 | Dependencies and IaC | Trivy fs | a HIGH or CRITICAL vulnerability with a fix, a misconfiguration or a secret |
+| 6 | Build | docker | runs only when gates 1 to 5 passed |
+| 7 | Image scan | Trivy image | a HIGH or CRITICAL vulnerability with a fix in the image |
+| 8 | DAST | OWASP ZAP | a rule marked FAIL in [zap-baseline.conf](configs/zap-baseline.conf) |
+| 9 | SBOM | Syft | does not block: CycloneDX inventory of the image |
+| 10 | Publish and sign | GHCR and cosign | `main` only: push, keyless signature of the digest and SBOM attestation |
+| 11 | Verify | cosign | the signature was not made by this workflow on `main` |
 
-Gates 1 to 5 run in parallel. Pull requests run gates 1 to 9; only `main` publishes.
+---
 
-## Design choices
+## Tech Stack
 
-- **Pinned everything.** Each action is pinned by commit SHA, each tool runs from an image with an exact version, and the base image is pinned by digest. A moved tag cannot change what runs here.
-- **Scan what you ship.** The image is built once, passed between jobs as an artifact, and the same bytes are scanned, attacked by ZAP, inventoried and finally pushed. Nothing is rebuilt after the checks.
-- **Sign the digest, verify the identity.** A tag can point to new bytes later; a digest cannot. The verify step accepts only a certificate issued to `.github/workflows/devsecops.yml@refs/heads/main` of this repository, not any GitHub identity.
-- **Least privilege.** The workflow has `contents: read` by default. Only the publish job gets `packages: write` and `id-token: write`.
-- **No pip at runtime.** The image removes pip and setuptools after installing the app. Their vendored libraries were the only HIGH CVEs Trivy found in the image.
-- **The rules are tested too.** `conftest verify` runs the policies' unit tests ([`*_test.rego`](policies/)) and `semgrep --test` runs the [rule fixtures](configs/semgrep.py), so a broken rule fails the pipeline instead of silently passing everything.
+| Tool | Use | Why |
+|---|---|---|
+| GitHub Actions | orchestration | next to the code, with OIDC identity for signing |
+| TruffleHog | secrets | reads the whole history |
+| Semgrep | static analysis | rules can be written and tested locally |
+| Conftest | policy | the rules are code with their own tests |
+| Trivy | dependencies, IaC and image | one tool for three checks |
+| OWASP ZAP | dynamic scan | attacks the running container |
+| Syft | SBOM | standard CycloneDX output |
+| cosign | signature | no long-lived keys |
 
-## Run it locally
+---
+
+## Getting Started
 
 Only Docker is needed. The script uses the same tools and versions as the workflow:
 
+1. Clone the repository.
+2. Run the fast gates: `./scripts/scan-local.sh --fast`
+3. Run gates 1 to 5, build, image scan and DAST: `./scripts/scan-local.sh`
+
+---
+
+## Running Tests
+
 ```bash
-./scripts/scan-local.sh          # gates 1-5, then build, image scan and DAST
-./scripts/scan-local.sh --fast   # gates 1-5 only
+pip install -r app/requirements-dev.txt
+python -m pytest -v app
 ```
 
-## Validation
+The policies have unit tests (`conftest verify`) and the local Semgrep rules have fixtures (`semgrep --test configs/`), both run by the pipeline.
 
-Before this version was published, every gate was run locally with the script above and passed (November 2026). Then three problems were planted in a throwaway copy to confirm that the gates block:
+Before publishing, three problems were planted in a throwaway copy to confirm that the gates block (November 2026):
 
 | Planted problem | Caught by |
 |---|---|
-| `USER root` at the end of the Dockerfile | Conftest (`dockerfile.rego`) and Semgrep (`last-user-is-root`) |
+| `USER root` at the end of the Dockerfile | Conftest and Semgrep |
 | `flask==2.2.0` | Trivy fs (CVE-2023-30861) |
-| `db_password = "..."` in the code | Semgrep local rule `hardcoded-credentials` |
+| `db_password = "..."` in the code | local Semgrep rule `hardcoded-credentials` |
 
-That test found that the two original local Semgrep rules never matched anything (`"...password..."` is not a substring match in Semgrep). They were rewritten, and the fixture file now keeps them honest.
+---
 
-Gates 10 and 11 run only on `main`. On the first run (November 2026), all 11 jobs passed: the image was pushed to GHCR, signed, its SBOM attested, and both were verified against this workflow's identity.
+## Project Structure
 
-## Repository layout
-
-```
-app/                    Python API (Flask + gunicorn) and its tests
-Dockerfile              Digest-pinned base, non-root user, healthcheck, no pip at runtime
-k8s/deployment.yaml     Hardened Deployment checked by the Kubernetes policy
-policies/               OPA policies for Conftest and their unit tests
-configs/                Semgrep rules and fixtures, Trivy settings, ZAP rules
-scripts/scan-local.sh   The same gates on your machine
-.github/workflows/      devsecops.yml
+```text
+app/                 Python API (Flask and gunicorn) and its tests
+Dockerfile           digest-pinned base, non-root user, healthcheck, no pip at runtime
+k8s/deployment.yaml  hardened Deployment checked by the Kubernetes policy
+policies/            OPA policies and their tests
+configs/             Semgrep rules and fixtures, Trivy settings, ZAP rules
+scripts/             the same gates on your machine
+docs/                diagrams, PDF guide and study notes
 ```
 
-## Study notes
+---
 
-A study module explains each stage with the real configuration: shift-left, secrets in git history, SAST rules, SCA, policy as code, container hardening, DAST, SBOM, signing with Sigstore and pinning.
+## Features
 
-| Module | PDF |
-|---|---|
-| 1. A DevSecOps pipeline, gate by gate | [English](docs/apostila.en.pdf) · [Português](docs/apostila.pdf) |
+- **Pinned everything:** actions by commit SHA, tools and base image by exact version or digest.
+- **Scan what you ship:** built once, and the same bytes are scanned, attacked, inventoried and pushed.
+- **Sign the digest, verify the identity:** only this workflow on `main` is accepted.
+- **Least privilege:** read-only by default; only the publish job can write.
+- **Study notes:** a module explains each stage, in [English](docs/apostila.en.pdf) and [Portuguese](docs/apostila.pdf).
 
-## License
+---
 
-[MIT](LICENSE)
+## Connect
+
+[![GitHub](https://img.shields.io/badge/GitHub-nicoleepaixao-181717?style=for-the-badge&logo=github)](https://github.com/nicoleepaixao)
+
+---
+
+## Disclaimer
+
+A demonstration with a small application. The pipeline does not deploy to a cluster: the manifest is checked by policy, not applied. A passing pipeline does not prove the software has no vulnerabilities. [MIT License](LICENSE).
+
+_Last updated: December 2026_

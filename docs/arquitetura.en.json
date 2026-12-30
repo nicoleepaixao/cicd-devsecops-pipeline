@@ -1,203 +1,411 @@
 {
  "titulo": "DevSecOps pipeline with 11 security gates",
- "subtitulo": "GitHub Actions: any failed gate stops the run. The published image is signed with Cosign.",
+ "subtitulo": "GitHub Actions: any failed gate stops the run. The published image is signed and verified.",
  "idioma": "en",
- "largura": 1500,
- "altura": 400,
+ "largura": 1630,
+ "altura": 690,
  "titulo_fluxos": "READING THE DIAGRAM",
  "legenda": {
   "fluxo": "Flow",
-  "neutra": "Stage"
+  "fonte": "Trigger",
+  "neutra": "Step (border colour: kind of check)",
+  "app": "External service"
  },
- "zonas": [],
+ "zonas": [
+  {
+   "tipo": "grupo",
+   "rotulo": "Source gates · parallel",
+   "x": 252,
+   "y": 10,
+   "w": 268,
+   "h": 670
+  },
+  {
+   "tipo": "grupo",
+   "rotulo": "Image gates · parallel",
+   "x": 832,
+   "y": 130,
+   "w": 268,
+   "h": 430
+  },
+  {
+   "tipo": "grupo",
+   "rotulo": "Release · main only",
+   "x": 1152,
+   "y": 130,
+   "w": 250,
+   "h": 430
+  }
+ ],
  "caixas": [
   {
    "id": "push",
-   "x": 20,
-   "y": 40,
-   "w": 215,
-   "h": 100,
-   "titulo": "Push or pull request",
+   "x": 10,
+   "y": 302,
+   "w": 180,
+   "h": 92,
+   "titulo": "Push or PR",
    "linhas": [
-    "app, Dockerfile, k8s"
+    "code, Dockerfile",
+    "manifest, policies"
    ],
-   "estilo": "neutra"
+   "estilo": "fonte"
   },
   {
-   "id": "gates",
-   "x": 268,
-   "y": 40,
-   "w": 215,
-   "h": 100,
-   "titulo": "Gates 1 to 5",
+   "id": "g1",
+   "x": 266,
+   "y": 62,
+   "w": 240,
+   "h": 92,
+   "titulo": "1 · Secrets",
    "linhas": [
-    "TruffleHog, Semgrep, pytest",
-    "Conftest, Trivy filesystem"
+    "TruffleHog",
+    "full git history"
    ],
-   "estilo": "neutra"
+   "estilo": "neutra",
+   "icone": {
+    "texto": "TH",
+    "cor": "rosa"
+   },
+   "borda": "rosa"
+  },
+  {
+   "id": "g2",
+   "x": 266,
+   "y": 182,
+   "w": 240,
+   "h": 92,
+   "titulo": "2 · SAST",
+   "linhas": [
+    "Semgrep",
+    "OWASP and local rules"
+   ],
+   "estilo": "neutra",
+   "icone": {
+    "texto": "SG",
+    "cor": "roxo"
+   },
+   "borda": "roxo"
+  },
+  {
+   "id": "g3",
+   "x": 266,
+   "y": 302,
+   "w": 240,
+   "h": 92,
+   "titulo": "3 · Unit tests",
+   "linhas": [
+    "pytest",
+    "input and headers"
+   ],
+   "estilo": "neutra",
+   "icone": {
+    "texto": "PT",
+    "cor": "verde"
+   },
+   "borda": "verde"
+  },
+  {
+   "id": "g4",
+   "x": 266,
+   "y": 422,
+   "w": 240,
+   "h": 92,
+   "titulo": "4 · Policy",
+   "linhas": [
+    "Conftest (OPA)",
+    "Dockerfile and k8s"
+   ],
+   "estilo": "neutra",
+   "icone": {
+    "texto": "CT",
+    "cor": "laranja"
+   },
+   "borda": "laranja"
+  },
+  {
+   "id": "g5",
+   "x": 266,
+   "y": 542,
+   "w": 240,
+   "h": 92,
+   "titulo": "5 · SCA and IaC",
+   "linhas": [
+    "Trivy filesystem",
+    "libraries and config"
+   ],
+   "estilo": "neutra",
+   "icone": {
+    "texto": "TV",
+    "cor": "azul_claro"
+   },
+   "borda": "azul_claro"
   },
   {
    "id": "build",
-   "x": 516,
-   "y": 40,
-   "w": 215,
-   "h": 100,
-   "titulo": "Gate 6 · Build",
+   "x": 570,
+   "y": 302,
+   "w": 208,
+   "h": 92,
+   "titulo": "6 · Build",
    "linhas": [
-    "image kept as artifact",
-    "no push yet"
+    "docker build",
+    "image.tar artifact"
    ],
-   "estilo": "neutra"
+   "estilo": "neutra",
+   "icone": {
+    "texto": "DK",
+    "cor": "azul_claro"
+   },
+   "borda": "azul_claro"
   },
   {
-   "id": "img",
-   "x": 764,
-   "y": 40,
-   "w": 215,
-   "h": 100,
-   "titulo": "Gates 7 to 9",
+   "id": "g7",
+   "x": 846,
+   "y": 182,
+   "w": 240,
+   "h": 92,
+   "titulo": "7 · Image scan",
    "linhas": [
-    "Trivy image, OWASP ZAP",
-    "Syft SBOM"
+    "Trivy image",
+    "OS and libraries"
    ],
-   "estilo": "neutra"
+   "estilo": "neutra",
+   "icone": {
+    "texto": "TV",
+    "cor": "azul_claro"
+   },
+   "borda": "azul_claro"
+  },
+  {
+   "id": "g8",
+   "x": 846,
+   "y": 302,
+   "w": 240,
+   "h": 92,
+   "titulo": "8 · DAST",
+   "linhas": [
+    "OWASP ZAP",
+    "running container"
+   ],
+   "estilo": "neutra",
+   "icone": {
+    "texto": "ZAP",
+    "cor": "rosa"
+   },
+   "borda": "rosa"
+  },
+  {
+   "id": "g9",
+   "x": 846,
+   "y": 422,
+   "w": 240,
+   "h": 92,
+   "titulo": "9 · SBOM",
+   "linhas": [
+    "Syft",
+    "CycloneDX"
+   ],
+   "estilo": "neutra",
+   "icone": {
+    "texto": "SY",
+    "cor": "verde"
+   },
+   "borda": "verde"
   },
   {
    "id": "pub",
-   "x": 1012,
-   "y": 40,
-   "w": 215,
-   "h": 100,
-   "titulo": "Gate 10 · Publish",
+   "x": 1166,
+   "y": 302,
+   "w": 222,
+   "h": 92,
+   "titulo": "10 · Publish",
    "linhas": [
-    "main only, GHCR",
-    "Cosign signs the digest"
+    "push and sign",
+    "attest the SBOM"
    ],
-   "estilo": "neutra"
+   "estilo": "neutra",
+   "icone": {
+    "texto": "CS",
+    "cor": "laranja"
+   },
+   "borda": "laranja"
   },
   {
    "id": "ver",
-   "x": 1260,
-   "y": 40,
-   "w": 215,
-   "h": 100,
-   "titulo": "Gate 11 · Verify",
+   "x": 1166,
+   "y": 446,
+   "w": 222,
+   "h": 92,
+   "titulo": "11 · Verify",
    "linhas": [
-    "signature and",
-    "SBOM attestation"
+    "cosign verify",
+    "this workflow only"
    ],
-   "estilo": "neutra"
+   "estilo": "neutra",
+   "icone": {
+    "texto": "CS",
+    "cor": "laranja"
+   },
+   "borda": "laranja"
   },
   {
-   "id": "local",
-   "x": 268,
-   "y": 250,
-   "w": 215,
-   "h": 100,
-   "titulo": "scan-local.sh",
+   "id": "ghcr",
+   "x": 1452,
+   "y": 182,
+   "w": 164,
+   "h": 92,
+   "titulo": "GHCR",
    "linhas": [
-    "same checks locally",
-    "needs only Docker"
+    "image, signature",
+    "attestation"
    ],
-   "estilo": "neutra"
+   "estilo": "app"
+  },
+  {
+   "id": "sig",
+   "x": 1452,
+   "y": 446,
+   "w": 164,
+   "h": 92,
+   "titulo": "Sigstore",
+   "linhas": [
+    "Fulcio: identity",
+    "Rekor: public log"
+   ],
+   "estilo": "app"
   }
  ],
  "setas": [
   {
    "de": "push",
-   "para": "gates",
+   "para": "g3",
    "rotulo": "f",
-   "fluxo": "The change starts the parallel checks.",
+   "fluxo": "A push or pull request starts five checks in parallel.",
    "legenda_seta": false,
-   "reta": true,
    "xy_de": [
-    238,
-    90
+    193,
+    348
    ],
    "xy_para": [
-    265,
-    90
-   ]
+    249,
+    348
+   ],
+   "reta": true
   },
   {
-   "de": "gates",
+   "de": "g3",
    "para": "build",
    "rotulo": "f",
-   "fluxo": "The image is built only if all five pass.",
+   "fluxo": "The image is built only when all five pass.",
    "legenda_seta": false,
-   "reta": true,
    "xy_de": [
-    486,
-    90
+    523,
+    348
    ],
    "xy_para": [
-    513,
-    90
-   ]
+    567,
+    348
+   ],
+   "reta": true
   },
   {
    "de": "build",
-   "para": "img",
+   "para": "g8",
    "rotulo": "f",
-   "fluxo": "The image is scanned, tested and inventoried.",
+   "fluxo": "The same image file is scanned, attacked and inventoried.",
    "legenda_seta": false,
-   "reta": true,
    "xy_de": [
-    734,
-    90
+    781,
+    348
    ],
    "xy_para": [
-    761,
-    90
+    829,
+    348
+   ],
+   "reta": true
+  },
+  {
+   "de": "g8",
+   "para": "pub",
+   "rotulo": "f",
+   "fluxo": "On main, and only if the three pass, the image is published.",
+   "legenda_seta": false,
+   "xy_de": [
+    1103,
+    348
+   ],
+   "xy_para": [
+    1163,
+    348
+   ],
+   "reta": true
+  },
+  {
+   "de": "pub",
+   "para": "ghcr",
+   "rotulo": "f",
+   "fluxo": "The exact image that was checked goes to the registry.",
+   "legenda_seta": false,
+   "xy_de": [
+    1391,
+    322
+   ],
+   "xy_para": [
+    1449,
+    228
+   ],
+   "via": [
+    [
+     1420,
+     322
+    ],
+    [
+     1420,
+     228
+    ]
    ]
   },
   {
-   "de": "img",
-   "para": "pub",
+   "de": "pub",
+   "para": "sig",
    "rotulo": "f",
-   "fluxo": "On main, the image is published and signed.",
+   "fluxo": "Keyless signing: a short-lived identity, recorded in a public log.",
    "legenda_seta": false,
-   "reta": true,
    "xy_de": [
-    982,
-    90
+    1391,
+    374
    ],
    "xy_para": [
-    1009,
-    90
+    1449,
+    478
+   ],
+   "via": [
+    [
+     1430,
+     374
+    ],
+    [
+     1430,
+     478
+    ]
    ]
   },
   {
    "de": "pub",
    "para": "ver",
    "rotulo": "f",
-   "fluxo": "The signature from this workflow is verified.",
+   "fluxo": "The signature and the SBOM attestation are verified before use.",
    "legenda_seta": false,
-   "reta": true,
    "xy_de": [
-    1230,
-    90
+    1277,
+    397
    ],
    "xy_para": [
-    1257,
-    90
-   ]
-  },
-  {
-   "de": "local",
-   "para": "gates",
-   "rotulo": "f",
-   "fluxo": "The same checks can be run on the developer machine.",
-   "legenda_seta": false,
-   "reta": true,
-   "xy_de": [
-    375.5,
-    246
+    1277,
+    443
    ],
-   "xy_para": [
-    375.5,
-    144
-   ]
+   "reta": true
   }
  ]
 }

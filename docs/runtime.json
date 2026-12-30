@@ -1,0 +1,235 @@
+{
+ "tema": "escuro",
+ "idioma": "en",
+ "largura": 1180,
+ "altura": 520,
+ "titulo": "DevSecOps pipeline · runtime",
+ "subtitulo": "What actually runs during the dynamic scan and the release",
+ "versao": "v1",
+ "legenda": {
+  "destaque": "Project code",
+  "neutra": "Tool or artifact",
+  "app": "External service",
+  "fonte": "Who uses it"
+ },
+ "zonas": [
+  {
+   "tipo": "painel",
+   "rotulo": "GitHub-hosted runner",
+   "sub": "ephemeral virtual machine",
+   "x": 20,
+   "y": 10,
+   "w": 810,
+   "h": 500
+  },
+  {
+   "tipo": "rede_privada",
+   "rotulo": "docker network: dast",
+   "sub": "nothing is exposed outside the runner",
+   "x": 40,
+   "y": 76,
+   "w": 770,
+   "h": 244
+  },
+  {
+   "tipo": "externo",
+   "rotulo": "Outside the runner",
+   "sub": "main only",
+   "x": 860,
+   "y": 10,
+   "w": 300,
+   "h": 500
+  }
+ ],
+ "caixas": [
+  {
+   "id": "zap",
+   "x": 64,
+   "y": 146,
+   "w": 270,
+   "h": 134,
+   "titulo": "OWASP ZAP",
+   "linhas": [
+    "baseline scan over HTTP",
+    "rules in zap-baseline.conf",
+    "fails on FAIL rules"
+   ],
+   "estilo": "neutra",
+   "icone": {
+    "texto": "ZAP",
+    "cor": "rosa"
+   },
+   "borda": "rosa"
+  },
+  {
+   "id": "app",
+   "x": 500,
+   "y": 132,
+   "w": 286,
+   "h": 164,
+   "titulo": "app container",
+   "linhas": [
+    "gunicorn on port 8080",
+    "/  /health  /hello",
+    "non-root user, no pip",
+    "security headers on replies"
+   ],
+   "estilo": "destaque",
+   "icone": {
+    "texto": "APP",
+    "cor": "laranja"
+   },
+   "borda": "laranja"
+  },
+  {
+   "id": "rep",
+   "x": 64,
+   "y": 380,
+   "w": 270,
+   "h": 90,
+   "titulo": "zap-report",
+   "linhas": [
+    "HTML and JSON artifact"
+   ],
+   "estilo": "neutra",
+   "icone": {
+    "texto": "RP",
+    "cor": "verde"
+   },
+   "borda": "verde"
+  },
+  {
+   "id": "tar",
+   "x": 500,
+   "y": 380,
+   "w": 286,
+   "h": 90,
+   "titulo": "image.tar",
+   "linhas": [
+    "the image built in gate 6"
+   ],
+   "estilo": "neutra",
+   "icone": {
+    "texto": "DK",
+    "cor": "azul_claro"
+   },
+   "borda": "azul_claro"
+  },
+  {
+   "id": "ghcr",
+   "x": 884,
+   "y": 132,
+   "w": 252,
+   "h": 110,
+   "titulo": "GHCR",
+   "linhas": [
+    "image by digest",
+    "signature and SBOM"
+   ],
+   "estilo": "app"
+  },
+  {
+   "id": "use",
+   "x": 884,
+   "y": 380,
+   "w": 252,
+   "h": 90,
+   "titulo": "Consumer",
+   "linhas": [
+    "cosign verify, then use"
+   ],
+   "estilo": "fonte"
+  }
+ ],
+ "setas": [
+  {
+   "de": "tar",
+   "para": "app",
+   "rotulo": "f",
+   "fluxo": "The pipeline loads the image and starts it.",
+   "legenda_seta": false,
+   "xy_de": [
+    643,
+    377
+   ],
+   "xy_para": [
+    643,
+    299
+   ],
+   "reta": true
+  },
+  {
+   "de": "zap",
+   "para": "app",
+   "rotulo": "f",
+   "fluxo": "ZAP sends requests to the running application.",
+   "legenda_seta": false,
+   "xy_de": [
+    337,
+    213
+   ],
+   "xy_para": [
+    497,
+    213
+   ],
+   "reta": true
+  },
+  {
+   "de": "zap",
+   "para": "rep",
+   "rotulo": "f",
+   "fluxo": "The findings are saved as an artifact.",
+   "legenda_seta": false,
+   "xy_de": [
+    199,
+    283
+   ],
+   "xy_para": [
+    199,
+    377
+   ],
+   "reta": true
+  },
+  {
+   "de": "tar",
+   "para": "ghcr",
+   "rotulo": "f",
+   "fluxo": "On main the same image is pushed and signed.",
+   "legenda_seta": false,
+   "xy_de": [
+    789,
+    425
+   ],
+   "xy_para": [
+    881,
+    188
+   ],
+   "via": [
+    [
+     846,
+     425
+    ],
+    [
+     846,
+     188
+    ]
+   ]
+  },
+  {
+   "de": "use",
+   "para": "ghcr",
+   "rotulo": "f",
+   "fluxo": "Whoever deploys verifies the signature first.",
+   "legenda_seta": false,
+   "xy_de": [
+    1010,
+    377
+   ],
+   "xy_para": [
+    1010,
+    245
+   ],
+   "reta": true
+  }
+ ]
+}

@@ -1,21 +1,14 @@
 # DevSecOps pipeline with eleven security gates
 
-GitHub Actions pipeline that checks the code, the image and the running application, and publishes a signed container image only when every check passes.
+GitHub Actions pipeline that checks source code, container image and running application, and publishes a signed image only when every gate passes.
 
-**Status:** all 11 jobs passed on `main` in December 2026. The image was published to GHCR, signed and verified.
+**Status:** [all 11 jobs passed on `main`](https://github.com/nicoleepaixao/cicd-devsecops-pipeline/actions/runs/52734669585) in December 2026; the image was published to GHCR, signed and verified.
 
-![DevSecOps pipeline](docs/arquitetura.svg)
+![DevSecOps pipeline overview](docs/architecture-overview.png)
 
-**[Implementation guide (PDF)](docs/implementation-guide.pdf):** concepts, the runtime view, every gate, every policy rule, supply chain decisions and what was tested.
+**[Architecture diagrams (PDF)](docs/architecture-diagrams.pdf):** overview, job by job, where it runs and how keyless signing works.
 
-## How a change flows
-
-| Stage | What happens |
-|---|---|
-| Source gates (1 to 5) | secrets, static analysis, unit tests, policy and dependencies run in parallel |
-| Build (6) | the image is built once and saved as a file |
-| Image gates (7 to 9) | the same file is scanned, attacked while running and inventoried |
-| Release (10 and 11) | `main` only: publish, sign the digest and verify the signature |
+**[Implementation guide (PDF)](docs/implementation-guide.pdf):** DevSecOps fundamentals, real-world cases, design, every gate and policy rule, adoption, troubleshooting and what was tested.
 
 ## Gates
 
@@ -42,23 +35,16 @@ GitHub Actions pipeline that checks the code, the image and the running applicat
 - The rules are tested too: `conftest verify` and `semgrep --test` fail the run when a rule stops working.
 - The container runs as a non-root user, without pip or setuptools.
 
-## Use it
+## Run it
 
-```bash
-git clone https://github.com/nicoleepaixao/cicd-devsecops-pipeline.git
-cd cicd-devsecops-pipeline
-```
-
-Copy `.github/workflows/devsecops.yml`, `policies/`, `configs/` and `scripts/` to your project, then adjust the image name and how your application starts.
-
-## Run it on your machine
-
-Only Docker is needed. The script uses the same tool versions as the workflow.
+Only Docker is needed; the script uses the same tool versions as the workflow.
 
 ```bash
 ./scripts/scan-local.sh --fast   # gates 1 to 5
 ./scripts/scan-local.sh          # gates 1 to 5, build, image scan and DAST
 ```
+
+To reuse it, copy `.github/workflows/devsecops.yml`, `policies/`, `configs/` and `scripts/`, then set the image name and how your application starts.
 
 ## Test
 

@@ -1,411 +1,419 @@
 {
- "titulo": "DevSecOps pipeline with 11 security gates",
- "subtitulo": "GitHub Actions: any failed gate stops the run. The published image is signed and verified.",
+ "titulo": "DevSecOps pipeline with eleven security gates",
+ "subtitulo": "GitHub Actions. A change only advances while every gate is green; a failure goes back to its author.",
  "idioma": "en",
- "largura": 1630,
- "altura": 690,
+ "largura": 1500,
+ "altura": 610,
  "titulo_fluxos": "READING THE DIAGRAM",
  "legenda": {
-  "fluxo": "Flow",
-  "fonte": "Trigger",
-  "neutra": "Step (border colour: kind of check)",
-  "app": "External service"
+  "fluxo": "Change advancing"
  },
  "zonas": [
   {
-   "tipo": "grupo",
-   "rotulo": "Source gates · parallel",
-   "x": 252,
-   "y": 10,
-   "w": 268,
-   "h": 670
+   "tipo": "rede_privada",
+   "rotulo": "Phase A · Source gates",
+   "sub": "in parallel · the code is clean",
+   "x": 250,
+   "y": 12,
+   "w": 920,
+   "h": 222
   },
   {
    "tipo": "grupo",
-   "rotulo": "Image gates · parallel",
-   "x": 832,
-   "y": 130,
-   "w": 268,
-   "h": 430
-  },
-  {
-   "tipo": "grupo",
-   "rotulo": "Release · main only",
-   "x": 1152,
-   "y": 130,
+   "rotulo": "Phase B · Build",
+   "sub": "one image, built once",
+   "x": 1230,
+   "y": 12,
    "w": 250,
-   "h": 430
+   "h": 222
+  },
+  {
+   "tipo": "rede_publica",
+   "rotulo": "Phase C · Image gates",
+   "sub": "in parallel · the image is known and safe",
+   "x": 840,
+   "y": 320,
+   "w": 640,
+   "h": 222
+  },
+  {
+   "tipo": "grupo",
+   "rotulo": "Phase D · Release",
+   "sub": "main only · origin can be proven",
+   "x": 390,
+   "y": 320,
+   "w": 385,
+   "h": 222
+  },
+  {
+   "tipo": "externo",
+   "rotulo": "Published",
+   "sub": "outside the run",
+   "x": 30,
+   "y": 320,
+   "w": 290,
+   "h": 222
   }
  ],
  "caixas": [
   {
    "id": "push",
-   "x": 10,
-   "y": 302,
-   "w": 180,
-   "h": 92,
-   "titulo": "Push or PR",
+   "x": 20,
+   "y": 80,
+   "w": 170,
+   "h": 130,
+   "titulo": "Author",
    "linhas": [
-    "code, Dockerfile",
-    "manifest, policies"
+    "push or pull request"
    ],
-   "estilo": "fonte"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/github"
   },
   {
    "id": "g1",
-   "x": 266,
-   "y": 62,
-   "w": 240,
-   "h": 92,
+   "x": 265,
+   "y": 80,
+   "w": 170,
+   "h": 130,
    "titulo": "1 · Secrets",
    "linhas": [
-    "TruffleHog",
-    "full git history"
+    "TruffleHog"
    ],
-   "estilo": "neutra",
-   "icone": {
-    "texto": "TH",
-    "cor": "rosa"
-   },
-   "borda": "rosa"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/trufflehog"
   },
   {
    "id": "g2",
-   "x": 266,
-   "y": 182,
-   "w": 240,
-   "h": 92,
+   "x": 445,
+   "y": 80,
+   "w": 170,
+   "h": 130,
    "titulo": "2 · SAST",
    "linhas": [
-    "Semgrep",
-    "OWASP and local rules"
+    "Semgrep"
    ],
-   "estilo": "neutra",
-   "icone": {
-    "texto": "SG",
-    "cor": "roxo"
-   },
-   "borda": "roxo"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/semgrep"
   },
   {
    "id": "g3",
-   "x": 266,
-   "y": 302,
-   "w": 240,
-   "h": 92,
+   "x": 625,
+   "y": 80,
+   "w": 170,
+   "h": 130,
    "titulo": "3 · Unit tests",
    "linhas": [
-    "pytest",
-    "input and headers"
+    "pytest"
    ],
-   "estilo": "neutra",
-   "icone": {
-    "texto": "PT",
-    "cor": "verde"
-   },
-   "borda": "verde"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/pytest"
   },
   {
    "id": "g4",
-   "x": 266,
-   "y": 422,
-   "w": 240,
-   "h": 92,
+   "x": 805,
+   "y": 80,
+   "w": 170,
+   "h": 130,
    "titulo": "4 · Policy",
    "linhas": [
-    "Conftest (OPA)",
-    "Dockerfile and k8s"
+    "Conftest"
    ],
-   "estilo": "neutra",
-   "icone": {
-    "texto": "CT",
-    "cor": "laranja"
-   },
-   "borda": "laranja"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/conftest"
   },
   {
    "id": "g5",
-   "x": 266,
-   "y": 542,
-   "w": 240,
-   "h": 92,
+   "x": 985,
+   "y": 80,
+   "w": 170,
+   "h": 130,
    "titulo": "5 · SCA and IaC",
    "linhas": [
-    "Trivy filesystem",
-    "libraries and config"
+    "Trivy"
    ],
-   "estilo": "neutra",
-   "icone": {
-    "texto": "TV",
-    "cor": "azul_claro"
-   },
-   "borda": "azul_claro"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/trivy"
   },
   {
    "id": "build",
-   "x": 570,
-   "y": 302,
-   "w": 208,
-   "h": 92,
+   "x": 1270,
+   "y": 80,
+   "w": 170,
+   "h": 130,
    "titulo": "6 · Build",
    "linhas": [
-    "docker build",
-    "image.tar artifact"
+    "Docker"
    ],
-   "estilo": "neutra",
-   "icone": {
-    "texto": "DK",
-    "cor": "azul_claro"
-   },
-   "borda": "azul_claro"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/docker"
   },
   {
    "id": "g7",
-   "x": 846,
-   "y": 182,
-   "w": 240,
-   "h": 92,
+   "x": 1275,
+   "y": 390,
+   "w": 170,
+   "h": 130,
    "titulo": "7 · Image scan",
    "linhas": [
-    "Trivy image",
-    "OS and libraries"
+    "Trivy"
    ],
-   "estilo": "neutra",
-   "icone": {
-    "texto": "TV",
-    "cor": "azul_claro"
-   },
-   "borda": "azul_claro"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/trivy"
   },
   {
    "id": "g8",
-   "x": 846,
-   "y": 302,
-   "w": 240,
-   "h": 92,
+   "x": 1070,
+   "y": 390,
+   "w": 170,
+   "h": 130,
    "titulo": "8 · DAST",
    "linhas": [
-    "OWASP ZAP",
-    "running container"
+    "OWASP ZAP"
    ],
-   "estilo": "neutra",
-   "icone": {
-    "texto": "ZAP",
-    "cor": "rosa"
-   },
-   "borda": "rosa"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/zap"
   },
   {
    "id": "g9",
-   "x": 846,
-   "y": 422,
-   "w": 240,
-   "h": 92,
+   "x": 865,
+   "y": 390,
+   "w": 170,
+   "h": 130,
    "titulo": "9 · SBOM",
    "linhas": [
-    "Syft",
-    "CycloneDX"
+    "Syft"
    ],
-   "estilo": "neutra",
-   "icone": {
-    "texto": "SY",
-    "cor": "verde"
-   },
-   "borda": "verde"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/syft"
   },
   {
    "id": "pub",
-   "x": 1166,
-   "y": 302,
-   "w": 222,
-   "h": 92,
+   "x": 595,
+   "y": 390,
+   "w": 170,
+   "h": 130,
    "titulo": "10 · Publish",
    "linhas": [
-    "push and sign",
-    "attest the SBOM"
+    "push and sign"
    ],
-   "estilo": "neutra",
-   "icone": {
-    "texto": "CS",
-    "cor": "laranja"
-   },
-   "borda": "laranja"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/cosign"
   },
   {
    "id": "ver",
-   "x": 1166,
-   "y": 446,
-   "w": 222,
-   "h": 92,
+   "x": 400,
+   "y": 390,
+   "w": 170,
+   "h": 130,
    "titulo": "11 · Verify",
    "linhas": [
-    "cosign verify",
-    "this workflow only"
+    "cosign"
    ],
-   "estilo": "neutra",
-   "icone": {
-    "texto": "CS",
-    "cor": "laranja"
-   },
-   "borda": "laranja"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/cosign"
   },
   {
    "id": "ghcr",
-   "x": 1452,
-   "y": 182,
-   "w": 164,
-   "h": 92,
+   "x": 185,
+   "y": 390,
+   "w": 130,
+   "h": 130,
    "titulo": "GHCR",
    "linhas": [
-    "image, signature",
-    "attestation"
+    "image and SBOM"
    ],
-   "estilo": "app"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/github"
   },
   {
    "id": "sig",
-   "x": 1452,
-   "y": 446,
-   "w": 164,
-   "h": 92,
+   "x": 40,
+   "y": 390,
+   "w": 130,
+   "h": 130,
    "titulo": "Sigstore",
    "linhas": [
-    "Fulcio: identity",
-    "Rekor: public log"
+    "public log"
    ],
-   "estilo": "app"
+   "estilo": "aws",
+   "aws": "/home/nicole/Documents/nicloud/cicd-devsecops-pipeline/docs/icons/sigstore"
   }
  ],
  "setas": [
   {
    "de": "push",
-   "para": "g3",
+   "para": "g1",
    "rotulo": "f",
-   "fluxo": "A push or pull request starts five checks in parallel.",
+   "fluxo": "The author's push or pull request starts the source gates together.",
    "legenda_seta": false,
    "xy_de": [
-    193,
-    348
+    141,
+    108
    ],
    "xy_para": [
-    249,
-    348
+    246,
+    108
    ],
    "reta": true
   },
   {
-   "de": "g3",
+   "de": "g5",
    "para": "build",
    "rotulo": "f",
-   "fluxo": "The image is built only when all five pass.",
+   "fluxo": "Only when all five pass is the image built.",
    "legenda_seta": false,
    "xy_de": [
-    523,
-    348
+    1174,
+    108
    ],
    "xy_para": [
-    567,
-    348
+    1226,
+    108
    ],
    "reta": true
   },
   {
    "de": "build",
-   "para": "g8",
+   "para": "g7",
    "rotulo": "f",
    "fluxo": "The same image file is scanned, attacked and inventoried.",
    "legenda_seta": false,
    "xy_de": [
-    781,
-    348
+    1355,
+    204
    ],
    "xy_para": [
-    829,
-    348
+    1355,
+    316
    ],
    "reta": true
+  },
+  {
+   "de": "g9",
+   "para": "pub",
+   "rotulo": "f",
+   "fluxo": "On main, and only if the three pass, it is published and signed.",
+   "legenda_seta": false,
+   "xy_de": [
+    836,
+    418
+   ],
+   "xy_para": [
+    779,
+    418
+   ],
+   "reta": true
+  },
+  {
+   "de": "ver",
+   "para": "ghcr",
+   "rotulo": "f",
+   "fluxo": "Image, signature and SBOM are stored and verified.",
+   "legenda_seta": false,
+   "xy_de": [
+    386,
+    418
+   ],
+   "xy_para": [
+    324,
+    418
+   ],
+   "reta": true
+  },
+  {
+   "de": "g3",
+   "para": "push",
+   "cor": "vermelho",
+   "xy_de": [
+    710,
+    234
+   ],
+   "xy_para": [
+    105,
+    196
+   ],
+   "via": [
+    [
+     710,
+     272
+    ],
+    [
+     105,
+     272
+    ]
+   ]
   },
   {
    "de": "g8",
-   "para": "pub",
-   "rotulo": "f",
-   "fluxo": "On main, and only if the three pass, the image is published.",
-   "legenda_seta": false,
+   "para": "push",
+   "cor": "vermelho",
    "xy_de": [
-    1103,
-    348
+    1160,
+    542
    ],
    "xy_para": [
-    1163,
-    348
-   ],
-   "reta": true
-  },
-  {
-   "de": "pub",
-   "para": "ghcr",
-   "rotulo": "f",
-   "fluxo": "The exact image that was checked goes to the registry.",
-   "legenda_seta": false,
-   "xy_de": [
-    1391,
-    322
-   ],
-   "xy_para": [
-    1449,
-    228
+    68,
+    108
    ],
    "via": [
     [
-     1420,
-     322
+     1160,
+     578
     ],
     [
-     1420,
-     228
+     12,
+     578
+    ],
+    [
+     12,
+     108
     ]
    ]
   },
   {
    "de": "pub",
-   "para": "sig",
-   "rotulo": "f",
-   "fluxo": "Keyless signing: a short-lived identity, recorded in a public log.",
-   "legenda_seta": false,
+   "para": "push",
+   "cor": "vermelho",
    "xy_de": [
-    1391,
-    374
+    582,
+    542
    ],
    "xy_para": [
-    1449,
-    478
+    68,
+    108
    ],
    "via": [
     [
-     1430,
-     374
+     582,
+     578
     ],
     [
-     1430,
-     478
+     12,
+     578
+    ],
+    [
+     12,
+     108
     ]
    ]
+  }
+ ],
+ "textos": [
+  {
+   "x": 130,
+   "y": 264,
+   "texto": "a gate fails: the run stops",
+   "cor": "vermelho",
+   "mono": false,
+   "tamanho": 12
   },
   {
-   "de": "pub",
-   "para": "ver",
-   "rotulo": "f",
-   "fluxo": "The signature and the SBOM attestation are verified before use.",
-   "legenda_seta": false,
-   "xy_de": [
-    1277,
-    397
-   ],
-   "xy_para": [
-    1277,
-    443
-   ],
-   "reta": true
+   "x": 130,
+   "y": 597,
+   "texto": "a failed image gate or release: nothing new is trusted, the author gets the log",
+   "cor": "vermelho",
+   "mono": false,
+   "tamanho": 12
   }
  ]
 }

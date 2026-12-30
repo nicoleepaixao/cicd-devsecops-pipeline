@@ -1,6 +1,6 @@
 # Base image pinned by digest: the same bytes on every build, no surprise updates.
 # Update it on purpose (Dependabot or Renovate) and let the pipeline scan the new one.
-FROM python:3.13-slim@sha256:ae14d4ce8771606477a81446e7ef429edd6762305fc50c84507c1041fa8285d1
+FROM python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
